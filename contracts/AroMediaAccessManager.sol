@@ -239,6 +239,49 @@ contract AroMediaAccessManager is AccessManager, Ownable {
     }
 
     // =========================================================================
+    // ROLE WIRING - SBT IDENTITY (ERC-721 Soulbound)
+    // =========================================================================
+
+    /**
+     * @notice Configure function permissions for the AroSBT contract
+     * @param sbt Address of the AroSBT contract
+     * @dev Sets up the following role -> function mappings:
+     *      - ROLE_MINTER: mint (both overloads)
+     *      - ROLE_PAUSER: pause, unpause
+     *      - ROLE_OPERATOR: revoke, setTier, updateKycHash
+     */
+    function wireSBT(address sbt) external onlyOwner {
+        // Minting: ROLE_MINTER
+        _setTargetFunctionRole(sbt, bytes4(keccak256("mint(address,bytes32,string,uint8)")), ROLE_MINTER);
+        _setTargetFunctionRole(sbt, bytes4(keccak256("mint(address,bytes32,string)")), ROLE_MINTER);
+
+        // Pausing: ROLE_PAUSER
+        _setTargetFunctionRole(sbt, bytes4(keccak256("pause()")), ROLE_PAUSER);
+        _setTargetFunctionRole(sbt, bytes4(keccak256("unpause()")), ROLE_PAUSER);
+
+        // Member management: ROLE_OPERATOR
+        _setTargetFunctionRole(sbt, bytes4(keccak256("revoke(uint256)")), ROLE_OPERATOR);
+        _setTargetFunctionRole(sbt, bytes4(keccak256("setTier(uint256,uint8)")), ROLE_OPERATOR);
+        _setTargetFunctionRole(sbt, bytes4(keccak256("updateKycHash(uint256,bytes32)")), ROLE_OPERATOR);
+    }
+
+    // =========================================================================
+    // ROLE WIRING - NOMINATION
+    // =========================================================================
+
+    /**
+     * @notice Configure function permissions for the AroNomination contract
+     * @param nomination Address of the AroNomination contract
+     * @dev Sets up the following role -> function mappings:
+     *      - ROLE_OPERATOR: clearNomination, setThreshold, setSBTContract
+     */
+    function wireNomination(address nomination) external onlyOwner {
+        _setTargetFunctionRole(nomination, bytes4(keccak256("clearNomination(address)")), ROLE_OPERATOR);
+        _setTargetFunctionRole(nomination, bytes4(keccak256("setThreshold(uint256)")), ROLE_OPERATOR);
+        _setTargetFunctionRole(nomination, bytes4(keccak256("setSBTContract(address)")), ROLE_OPERATOR);
+    }
+
+    // =========================================================================
     // BATCH WIRING
     // =========================================================================
 
@@ -251,7 +294,9 @@ contract AroMediaAccessManager is AccessManager, Ownable {
     function wireAllContracts(
         address rwaToken, 
         address assetsRegistry, 
-        address forcedTransferManager
+        address forcedTransferManager,
+        address sbt,
+        address nomination
     ) external onlyOwner {
         // =====================================================================
         // Wire RWA Token
@@ -282,10 +327,13 @@ contract AroMediaAccessManager is AccessManager, Ownable {
         _setTargetFunctionRole(forcedTransferManager, bytes4(keccak256("setRWAToken(address)")), ROLE_ORG_ADMIN);
         _setTargetFunctionRole(forcedTransferManager, bytes4(keccak256("setAssetsRegistry(address)")), ROLE_ORG_ADMIN);
 
-        // Initiation & Execution: ROLE_TREASURY_CONTROLLER
+        // Initiation & Execution, Freeze and Unfreeze: ROLE_TREASURY_CONTROLLER
         _setTargetFunctionRole(forcedTransferManager, bytes4(keccak256("initiate(address,address,uint256,uint256,string)")), ROLE_TREASURY_CONTROLLER);
         _setTargetFunctionRole(forcedTransferManager, bytes4(keccak256("approveTreasury(uint256)")), ROLE_TREASURY_CONTROLLER);
         _setTargetFunctionRole(forcedTransferManager, bytes4(keccak256("execute(uint256)")), ROLE_TREASURY_CONTROLLER);
+        _setTargetFunctionRole(rwaToken, bytes4(keccak256("freeze(address,uint256)")), ROLE_TREASURY_CONTROLLER);
+        _setTargetFunctionRole(rwaToken, bytes4(keccak256("unfreeze(address,uint256)")), ROLE_TREASURY_CONTROLLER);
+
 
         // Auditor Approval: ROLE_AUDITOR
         _setTargetFunctionRole(forcedTransferManager, bytes4(keccak256("approveAuditor(uint256)")), ROLE_AUDITOR);
@@ -304,5 +352,31 @@ contract AroMediaAccessManager is AccessManager, Ownable {
         // Pausing: ROLE_PAUSER
         _setTargetFunctionRole(assetsRegistry, bytes4(keccak256("pause()")), ROLE_PAUSER);
         _setTargetFunctionRole(assetsRegistry, bytes4(keccak256("unpause()")), ROLE_PAUSER);
+
+        // =====================================================================
+        // Wire SBT Identity
+        // =====================================================================
+
+        // Minting: ROLE_MINTER
+        _setTargetFunctionRole(sbt, bytes4(keccak256("mint(address,bytes32,string,uint8)")), ROLE_MINTER);
+        _setTargetFunctionRole(sbt, bytes4(keccak256("mint(address,bytes32,string)")), ROLE_MINTER);
+
+        // Pausing: ROLE_PAUSER
+        _setTargetFunctionRole(sbt, bytes4(keccak256("pause()")), ROLE_PAUSER);
+        _setTargetFunctionRole(sbt, bytes4(keccak256("unpause()")), ROLE_PAUSER);
+
+        // Member management: ROLE_OPERATOR
+        _setTargetFunctionRole(sbt, bytes4(keccak256("revoke(uint256)")), ROLE_OPERATOR);
+        _setTargetFunctionRole(sbt, bytes4(keccak256("setTier(uint256,uint8)")), ROLE_OPERATOR);
+        _setTargetFunctionRole(sbt, bytes4(keccak256("updateKycHash(uint256,bytes32)")), ROLE_OPERATOR);
+
+        // =====================================================================
+        // Wire Nomination
+        // =====================================================================
+
+        // Admin operations: ROLE_OPERATOR
+        _setTargetFunctionRole(nomination, bytes4(keccak256("clearNomination(address)")), ROLE_OPERATOR);
+        _setTargetFunctionRole(nomination, bytes4(keccak256("setThreshold(uint256)")), ROLE_OPERATOR);
+        _setTargetFunctionRole(nomination, bytes4(keccak256("setSBTContract(address)")), ROLE_OPERATOR);
     }
 }
