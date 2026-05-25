@@ -50,7 +50,7 @@ contract AroMediaRWA is ERC20, ERC20Burnable, ERC20Pausable, AccessManaged, ERC1
         // Allow treasury (initialAuthority) on the allowlist before issuing initial shares
         _allowUser(treasury);
         // Issue initial 10M ARO tokens to treasury representing the current authorized shares
-        issue(treasury, INITIAL_SUPPLY);
+        _mint(treasury, INITIAL_SUPPLY);
     }
 
     // =========================================================================
@@ -98,8 +98,13 @@ contract AroMediaRWA is ERC20, ERC20Burnable, ERC20Pausable, AccessManaged, ERC1
     // SECURITY TOKEN RESTRICTIONS (ALLOWLIST)
     // =========================================================================
 
-    function isUserAllowed(address user) public view override returns (bool) {
+    function isUserAllowed(address user) public view returns (bool) {
         return getRestriction(user) == Restriction.ALLOWED;
+    }
+
+    /// @dev Convert default blocklist behavior into a strict allowlist.
+    function canTransact(address account) public view override returns (bool) {
+        return getRestriction(account) == Restriction.ALLOWED;
     }
 
     function allowUser(address user) public restricted {
