@@ -7,7 +7,7 @@ import { expect } from "chai";
 describe("AroMediaRWA", function () {
   // Shared fixture for integration testing
   async function deployRWATokenFixture() {
-    const [deployer, admin, minter, user1, user2, user3] = await ethers.getSigners();
+    const [deployer, admin, treasury, minter, user1, user2, user3, fakeManager] = await ethers.getSigners();
 
     // Deploy AccessManager with admin as authority
     const AroMediaAccessManager = await ethers.getContractFactory("AroMediaAccessManager");
@@ -16,9 +16,9 @@ describe("AroMediaRWA", function () {
 
     const accessManagerAddr = await accessManager.getAddress();
 
-    // Deploy RWA token with AccessManager as authority
+    // Deploy RWA token with AccessManager as authority and treasury as initial supply holder
     const AroMediaRWA = await ethers.getContractFactory("AroMediaRWA");
-    const rwaToken = await AroMediaRWA.deploy(accessManagerAddr);
+    const rwaToken = await AroMediaRWA.deploy(accessManagerAddr, treasury.address);
     await rwaToken.waitForDeployment();
 
     const tokenAddr = await rwaToken.getAddress();
@@ -31,17 +31,18 @@ describe("AroMediaRWA", function () {
     const freezeSelector = rwaToken.interface.getFunction("freeze").selector;
     const allowUserSelector = rwaToken.interface.getFunction("allowUser").selector;
     const disallowUserSelector = rwaToken.interface.getFunction("disallowUser").selector;
+    const setForcedTransferManagerSelector = rwaToken.interface.getFunction("setForcedTransferManager").selector;
 
     await accessManager.connect(admin).setTargetFunctionRole(
       tokenAddr,
-      [issueSelector, pauseSelector, unpauseSelector, freezeSelector, allowUserSelector, disallowUserSelector],
+      [issueSelector, pauseSelector, unpauseSelector, freezeSelector, allowUserSelector, disallowUserSelector, setForcedTransferManagerSelector],
       ISSUER_ROLE
     );
 
     // Grant ISSUER_ROLE to issuer (minter)
     await accessManager.connect(admin).grantRole(ISSUER_ROLE, minter.address, 0);
 
-    return { accessManager, rwaToken, deployer, admin, minter, user1, user2, user3, ISSUER_ROLE };
+    return { accessManager, rwaToken, deployer, admin, treasury, minter, user1, user2, user3, fakeManager, ISSUER_ROLE };
   }
 
   describe("Deployment", function () {
@@ -54,14 +55,25 @@ describe("AroMediaRWA", function () {
     });
 
     it("Should have initial supply of 10M tokens issued to treasury", async function () {
-      const { rwaToken, accessManager } = await loadFixture(deployRWATokenFixture);
+      const { rwaToken, treasury } = await loadFixture(deployRWATokenFixture);
 
       const initialSupply = ethers.parseEther("10000000"); // 10M tokens
       expect(await rwaToken.totalSupply()).to.equal(initialSupply);
-      
-      // Treasury (AccessManager) should hold initial tokens
-      const treasuryAddress = await accessManager.getAddress();
-      expect(await rwaToken.balanceOf(treasuryAddress)).to.equal(initialSupply);
+
+      // Treasury signer should hold the initial supply
+      expect(await rwaToken.balanceOf(treasury.address)).to.equal(initialSupply);
+    });
+
+    it("Should allowlist the treasury at deployment", async function () {
+      const { rwaToken, treasury } = await loadFixture(deployRWATokenFixture);
+
+      expect(await rwaToken.isUserAllowed(treasury.address)).to.be.true;
+    });
+
+    it("Should initialize forcedTransferManagerContract to zero address", async function () {
+      const { rwaToken } = await loadFixture(deployRWATokenFixture);
+
+      expect(await rwaToken.forcedTransferManagerContract()).to.equal(ethers.ZeroAddress);
     });
 
     it("Should return correct CLOCK_MODE", async function () {
@@ -640,6 +652,126 @@ describe("AroMediaRWA", function () {
 
       expect(await rwaToken.balanceOf(user3.address)).to.equal(transferAmount);
       expect(await rwaToken.allowance(user1.address, user2.address)).to.equal(approveAmount - transferAmount);
+    });
+  });
+
+  describe("ForcedTransferManager wiring", function () {
+    it("Should allow authorized caller to set the ForcedTransferManager", async function () {
+      const { rwaToken, minter, fakeManager } = await loadFixture(deployRWATokenFixture);
+
+      await rwaToken.connect(minter).setForcedTransferManager(fakeManager.address);
+
+      expect(await rwaToken.forcedTransferManagerContract()).to.equal(fakeManager.address);
+    });
+
+    it("Should revert when unauthorized caller tries to set the ForcedTransferManager", async function () {
+      const { rwaToken, user1, fakeManager } = await loadFixture(deployRWATokenFixture);
+
+      await expect(
+        rwaToken.connect(user1).setForcedTransferManager(fakeManager.address)
+      ).to.be.revertedWithCustomError(rwaToken, "AccessManagedUnauthorized");
+    });
+
+    it("Should revert setForcedTransferManager with zero address", async function () {
+      const { rwaToken, minter } = await loadFixture(deployRWATokenFixture);
+
+      await expect(
+        rwaToken.connect(minter).setForcedTransferManager(ethers.ZeroAddress)
+      ).to.be.revertedWith("Invalid address");
+    });
+  });
+
+  describe("Forced Transfer (ERC-7943 Compatible)", function () {
+    async function setupForcedTransfer() {
+      const ctx = await loadFixture(deployRWATokenFixture);
+      const { rwaToken, minter, fakeManager, user1, user2 } = ctx;
+
+      // Wire the fake manager as the authorized caller
+      await rwaToken.connect(minter).setForcedTransferManager(fakeManager.address);
+
+      // Allow user1 and user2, issue to user1
+      await rwaToken.connect(minter).allowUser(user1.address);
+      await rwaToken.connect(minter).allowUser(user2.address);
+      await rwaToken.connect(minter).issue(user1.address, ethers.parseEther("100"));
+
+      return ctx;
+    }
+
+    it("Should revert forcedTransfer if caller is not the ForcedTransferManager", async function () {
+      const { rwaToken, user1, user2 } = await setupForcedTransfer();
+
+      await expect(
+        rwaToken.connect(user1).forcedTransfer(user1.address, user2.address, ethers.parseEther("10"))
+      ).to.be.revertedWith("Caller is not the ForcedTransferManager");
+    });
+
+    it("Should revert forcedTransfer if destination is not allowed", async function () {
+      const { rwaToken, fakeManager, user1, user3 } = await setupForcedTransfer();
+
+      // user3 is not allowlisted
+      await expect(
+        rwaToken.connect(fakeManager).forcedTransfer(user1.address, user3.address, ethers.parseEther("10"))
+      ).to.be.revertedWith("Destination not allowed");
+    });
+
+    it("Should execute forcedTransfer from an allowed source and emit ForcedTransfer", async function () {
+      const { rwaToken, fakeManager, user1, user2 } = await setupForcedTransfer();
+
+      const amount = ethers.parseEther("40");
+
+      await expect(rwaToken.connect(fakeManager).forcedTransfer(user1.address, user2.address, amount))
+        .to.emit(rwaToken, "ForcedTransfer")
+        .withArgs(user1.address, user2.address, amount)
+        .and.to.emit(rwaToken, "Transfer")
+        .withArgs(user1.address, user2.address, amount);
+
+      expect(await rwaToken.balanceOf(user1.address)).to.equal(ethers.parseEther("60"));
+      expect(await rwaToken.balanceOf(user2.address)).to.equal(amount);
+    });
+
+    it("Should execute forcedTransfer from a non-allowed source and preserve original restriction", async function () {
+      const { rwaToken, minter, fakeManager, user1, user2 } = await setupForcedTransfer();
+
+      // Remove user1 from allowlist (back to DEFAULT)
+      await rwaToken.connect(minter).disallowUser(user1.address);
+      expect(await rwaToken.isUserAllowed(user1.address)).to.be.false;
+
+      const amount = ethers.parseEther("25");
+      await expect(rwaToken.connect(fakeManager).forcedTransfer(user1.address, user2.address, amount))
+        .to.emit(rwaToken, "ForcedTransfer")
+        .withArgs(user1.address, user2.address, amount);
+
+      expect(await rwaToken.balanceOf(user2.address)).to.equal(amount);
+      // Original restriction (DEFAULT, i.e. not allowed) restored
+      expect(await rwaToken.isUserAllowed(user1.address)).to.be.false;
+    });
+
+    it("Should adjust frozen balance when forcedTransfer would exceed available", async function () {
+      const { rwaToken, minter, fakeManager, user1, user2 } = await setupForcedTransfer();
+
+      // user1 has 100, freeze 80 -> available 20
+      await rwaToken.connect(minter).freeze(user1.address, ethers.parseEther("80"));
+      expect(await rwaToken.frozen(user1.address)).to.equal(ethers.parseEther("80"));
+
+      // Forced transfer of 50 -> new balance 50, frozen must be reduced to 50
+      const amount = ethers.parseEther("50");
+      await rwaToken.connect(fakeManager).forcedTransfer(user1.address, user2.address, amount);
+
+      expect(await rwaToken.balanceOf(user1.address)).to.equal(ethers.parseEther("50"));
+      expect(await rwaToken.frozen(user1.address)).to.equal(ethers.parseEther("50"));
+      expect(await rwaToken.balanceOf(user2.address)).to.equal(amount);
+    });
+
+    it("Should NOT reduce frozen balance when remaining balance still covers it", async function () {
+      const { rwaToken, minter, fakeManager, user1, user2 } = await setupForcedTransfer();
+
+      // user1 has 100, freeze 30 -> available 70
+      await rwaToken.connect(minter).freeze(user1.address, ethers.parseEther("30"));
+
+      // Forced transfer of 20 -> new balance 80, frozen stays at 30
+      await rwaToken.connect(fakeManager).forcedTransfer(user1.address, user2.address, ethers.parseEther("20"));
+
+      expect(await rwaToken.frozen(user1.address)).to.equal(ethers.parseEther("30"));
     });
   });
 });

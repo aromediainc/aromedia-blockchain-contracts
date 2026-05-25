@@ -31,7 +31,7 @@ describe("ForcedTransferManager", function () {
 
     // Deploy RWA token with AccessManager as authority
     const AroMediaRWA = await ethers.getContractFactory("AroMediaRWA");
-    const rwaToken = await AroMediaRWA.deploy(accessManagerAddr);
+    const rwaToken = await AroMediaRWA.deploy(accessManagerAddr, admin.address);
     await rwaToken.waitForDeployment();
     const tokenAddr = await rwaToken.getAddress();
 
@@ -41,8 +41,20 @@ describe("ForcedTransferManager", function () {
     await forcedTransferManager.waitForDeployment();
     const forcedTransferManagerAddr = await forcedTransferManager.getAddress();
 
+    // Deploy SBT (required by wireAllContracts)
+    const AroSBT = await ethers.getContractFactory("AroSBT");
+    const sbt = await AroSBT.deploy(accessManagerAddr);
+    await sbt.waitForDeployment();
+    const sbtAddr = await sbt.getAddress();
+
+    // Deploy Nomination (required by wireAllContracts)
+    const AroNomination = await ethers.getContractFactory("AroNomination");
+    const nomination = await AroNomination.deploy(accessManagerAddr, sbtAddr, 3);
+    await nomination.waitForDeployment();
+    const nominationAddr = await nomination.getAddress();
+
     // Wire all contracts with the AccessManager
-    await accessManager.connect(admin).wireAllContracts(tokenAddr, assetsRegistryAddr, forcedTransferManagerAddr);
+    await accessManager.connect(admin).wireAllContracts(tokenAddr, assetsRegistryAddr, forcedTransferManagerAddr, sbtAddr, nominationAddr);
 
     // Grant roles
     await accessManager.connect(admin).grantRole(ROLE_PROTOCOL_ADMIN, protocolAdmin.address, 0);
@@ -580,7 +592,7 @@ describe("ForcedTransferManager", function () {
 
       // Freeze some tokens for user1
       const frozenAmount = ethers.parseEther("8000");
-      await rwaToken.connect(operator).freeze(user1.address, frozenAmount);
+      await rwaToken.connect(treasuryController1).freeze(user1.address, frozenAmount);
       expect(await rwaToken.frozen(user1.address)).to.equal(frozenAmount);
 
       // Available balance is now 10000 - 8000 = 2000

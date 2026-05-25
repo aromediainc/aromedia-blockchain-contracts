@@ -30,7 +30,7 @@ describe("AroMediaAccessManager", function () {
 
     // Deploy RWA token with AccessManager as authority
     const AroMediaRWA = await ethers.getContractFactory("AroMediaRWA");
-    const rwaToken = await AroMediaRWA.deploy(accessManagerAddr);
+    const rwaToken = await AroMediaRWA.deploy(accessManagerAddr, multiSigOwner.address);
     await rwaToken.waitForDeployment();
 
     return { accessManager, assetsRegistry, rwaToken, deployer, multiSigOwner, addr1, addr2, addr3 };
