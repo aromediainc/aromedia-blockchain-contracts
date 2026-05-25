@@ -69,6 +69,25 @@ const DEPLOYMENT_ORDER: DeploymentModule[] = [
     modulePath: "ignition/modules/ForcedTransferManager.ts",
     description: "Forced Transfer Manager for Regulatory Compliance",
   },
+  {
+    name: "cAROUSD",
+    modulePath: "ignition/modules/cAROUSD.ts",
+    description: "Confidential USD (ERC-7984) for Aro Confidential Payment rail",
+  },
+  {
+    name: "AroLiquidityCommitment",
+    modulePath: "ignition/modules/AroLiquidityCommitment.ts",
+    description: "Mint and redeem venue for cAROUSD against USDC and USDT",
+    envCheck: () => {
+      if (!process.env.FEE_SINK) {
+        throw new Error(
+          "FEE_SINK environment variable is required for AroLiquidityCommitment.\n" +
+          "Example: export FEE_SINK=0x1234567890abcdef1234567890abcdef12345678\n" +
+          "Or pass via ignition parameters file (see ignition/parameters.example.json)."
+        );
+      }
+    },
+  },
 ];
 
 async function main() {
