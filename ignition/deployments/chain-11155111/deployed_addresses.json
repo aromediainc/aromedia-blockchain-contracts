@@ -3,5 +3,7 @@
   "AroMediaAccessManagerModule#AroMediaAccessManager": "0x3BA2b821354921dBD9509583d5B319105c70eD03",
   "AroMediaRWAModule#AroMediaRWA": "0xa5292d74f8baCF0A3e68302F2CA8032bc9F6765b",
   "AroMediaAssetsRegistryModule#AroMediaAssetsRegistry": "0x17d9Dc6a0c8D043058193C836ed001235bACE5fe",
-  "ForcedTransferManagerModule#ForcedTransferManager": "0x92D447b7E585B48CA405DbAaFe0a6C1D0682678c"
+  "ForcedTransferManagerModule#ForcedTransferManager": "0x92D447b7E585B48CA405DbAaFe0a6C1D0682678c",
+  "AroSBTModule#AroSBT": "0xc1562aD0232271Bb3F5D0E555F43AD645C3A5dAf",
+  "AroNominationModule#AroNomination": "0xF86305E1B89C778a8f92Eb6510138865a97842F8"
 }
