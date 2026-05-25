@@ -42,15 +42,15 @@ contract AroMediaRWA is ERC20, ERC20Burnable, ERC20Pausable, AccessManaged, ERC1
     // CONSTRUCTOR
     // =========================================================================
 
-    constructor(address initialAuthority)
+    constructor(address initialAuthority, address treasury)
         ERC20("AroMediaRWA", "ARO")
         AccessManaged(initialAuthority)
         ERC20Permit("AroMediaRWA")
     {
         // Allow treasury (initialAuthority) on the allowlist before issuing initial shares
-        _allowUser(initialAuthority);
+        _allowUser(treasury);
         // Issue initial 10M ARO tokens to treasury representing the current authorized shares
-        _mint(initialAuthority, INITIAL_SUPPLY);
+        issue(treasury, INITIAL_SUPPLY);
     }
 
     // =========================================================================
