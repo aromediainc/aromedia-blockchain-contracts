@@ -1,4 +1,5 @@
 import "@nomicfoundation/hardhat-toolbox";
+import "@fhevm/hardhat-plugin"; // FHEVM coprocessor + KMS mock for confidential rail tests
 
 import { HardhatUserConfig } from "hardhat/config";
 
