@@ -3,10 +3,13 @@
 pragma solidity ^0.8.27;
 
 import {AccessManaged} from "@openzeppelin/contracts/access/manager/AccessManaged.sol";
+import {IAccessManager} from "@openzeppelin/contracts/access/manager/IAccessManager.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {ERC721Enumerable} from "@openzeppelin/contracts/token/ERC721/extensions/ERC721Enumerable.sol";
 import {ERC721Pausable} from "@openzeppelin/contracts/token/ERC721/extensions/ERC721Pausable.sol";
 import {ERC721URIStorage} from "@openzeppelin/contracts/token/ERC721/extensions/ERC721URIStorage.sol";
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {IERC5192} from "./interfaces/IERC5192.sol";
 
 /// @custom:security-contact security@aro.media
@@ -19,11 +22,27 @@ import {IERC5192} from "./interfaces/IERC5192.sol";
  *          Each address may hold at most one SBT. The token acts as a digital
  *          passport for the private club (Reg 506b) membership.
  */
-contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, AccessManaged, IERC5192 {
+contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, AccessManaged, EIP712, IERC5192 {
 
     // =========================================================================
     // TYPES
     // =========================================================================
+
+    /// @notice A mint-approval voucher issued by an off-chain approver.
+    /// @dev Signed by an account holding APPROVER_ROLE in the AccessManager.
+    ///      The candidate submits it to {mintWithApproval} to mint their own
+    ///      SBT. `metadataURI` is part of the signed payload so the approver
+    ///      controls the profile metadata. `nonce` makes each voucher unique;
+    ///      the EIP-712 digest is recorded in {usedApprovals} to block replay.
+    struct MintApproval {
+        address candidate;
+        uint256 tier;
+        bytes32 kycHash;
+        bytes32 nominationId;
+        string metadataURI;
+        uint64 deadline;
+        bytes32 nonce;
+    }
 
     /// @notice On-chain member data stored per SBT
     /// @dev `tier` is an opaque identifier whose meaning is defined off-chain
@@ -57,6 +76,19 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
     /// @notice Mapping to track which addresses hold an SBT
     mapping(address => bool) private _hasSBT;
 
+    /// @notice AccessManager role permitted to sign mint-approval vouchers.
+    /// @dev MUST match AroMediaAccessManager.ROLE_MINTER (role id 4). Whoever
+    ///      can mint directly can also authorize a candidate-triggered mint.
+    uint64 public constant APPROVER_ROLE = 4;
+
+    /// @notice EIP-712 typehash for a {MintApproval} voucher.
+    bytes32 private constant MINT_APPROVAL_TYPEHASH = keccak256(
+        "MintApproval(address candidate,uint256 tier,bytes32 kycHash,bytes32 nominationId,string metadataURI,uint64 deadline,bytes32 nonce)"
+    );
+
+    /// @notice Consumed approval voucher digests, keyed by EIP-712 digest.
+    mapping(bytes32 => bool) public usedApprovals;
+
     // =========================================================================
     // EVENTS
     // =========================================================================
@@ -85,6 +117,14 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
         uint256 newTier
     );
 
+    /// @notice Emitted when a candidate consumes an approval voucher to mint
+    event MintApprovalConsumed(
+        address indexed candidate,
+        bytes32 indexed approvalDigest,
+        address indexed approver,
+        bytes32 nominationId
+    );
+
     // =========================================================================
     // ERRORS
     // =========================================================================
@@ -98,6 +138,18 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
     /// @notice Thrown when querying member data for an address without an SBT
     error NoSBT(address account);
 
+    /// @notice Thrown when an approval voucher is past its deadline
+    error ApprovalExpired(uint64 deadline);
+
+    /// @notice Thrown when the voucher candidate does not match the caller
+    error ApprovalCandidateMismatch(address expected, address caller);
+
+    /// @notice Thrown when an approval voucher has already been consumed
+    error ApprovalAlreadyUsed(bytes32 approvalDigest);
+
+    /// @notice Thrown when the voucher signer does not hold APPROVER_ROLE
+    error ApprovalSignerNotApprover(address signer);
+
     // =========================================================================
     // CONSTRUCTOR
     // =========================================================================
@@ -105,6 +157,7 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
     constructor(address initialAuthority)
         ERC721("AroSBT", "AROSBT")
         AccessManaged(initialAuthority)
+        EIP712("AroSBT", "1")
     {}
 
     // =========================================================================
@@ -176,6 +229,54 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
         emit Locked(tokenId);
 
         return tokenId;
+    }
+
+    /**
+     * @notice Mint your own SBT using an approval voucher signed by an approver.
+     * @param approval The EIP-712 mint-approval voucher.
+     * @param signature The approver's signature over `approval`.
+     * @return tokenId The minted token ID.
+     * @dev Candidate-triggered: `msg.sender` is the candidate (pays gas, proves
+     *      address control), and the gate is the voucher signature rather than
+     *      an AccessManager `restricted` check on the caller. The voucher signer
+     *      must hold APPROVER_ROLE in the AccessManager. The voucher is
+     *      single-use: its EIP-712 digest is recorded in {usedApprovals}.
+     *      `_mintSBT` still enforces one-SBT-per-address.
+     */
+    function mintWithApproval(MintApproval calldata approval, bytes calldata signature)
+        external
+        returns (uint256)
+    {
+        if (block.timestamp > approval.deadline) revert ApprovalExpired(approval.deadline);
+        if (approval.candidate != msg.sender) {
+            revert ApprovalCandidateMismatch(approval.candidate, msg.sender);
+        }
+
+        bytes32 digest = _hashTypedDataV4(
+            keccak256(
+                abi.encode(
+                    MINT_APPROVAL_TYPEHASH,
+                    approval.candidate,
+                    approval.tier,
+                    approval.kycHash,
+                    approval.nominationId,
+                    keccak256(bytes(approval.metadataURI)),
+                    approval.deadline,
+                    approval.nonce
+                )
+            )
+        );
+
+        if (usedApprovals[digest]) revert ApprovalAlreadyUsed(digest);
+
+        address signer = ECDSA.recover(digest, signature);
+        (bool isApprover, ) = IAccessManager(authority()).hasRole(APPROVER_ROLE, signer);
+        if (!isApprover) revert ApprovalSignerNotApprover(signer);
+
+        usedApprovals[digest] = true;
+        emit MintApprovalConsumed(msg.sender, digest, signer, approval.nominationId);
+
+        return _mintSBT(msg.sender, approval.kycHash, approval.metadataURI, approval.tier);
     }
 
     // =========================================================================

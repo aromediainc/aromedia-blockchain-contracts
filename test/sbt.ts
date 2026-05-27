@@ -603,6 +603,120 @@ describe("AroSBT + AroNomination", function () {
       expect(await nomination.getNominationStatus(candidate.address)).to.equal(3); // CLEARED
     });
   });
+
+  // ===========================================================================
+  // CANDIDATE-TRIGGERED MINT (mintWithApproval)
+  // ===========================================================================
+
+  describe("AroSBT - mintWithApproval (EIP-712 voucher)", function () {
+    const MINT_APPROVAL_TYPES = {
+      MintApproval: [
+        { name: "candidate", type: "address" },
+        { name: "tier", type: "uint256" },
+        { name: "kycHash", type: "bytes32" },
+        { name: "nominationId", type: "bytes32" },
+        { name: "metadataURI", type: "string" },
+        { name: "deadline", type: "uint64" },
+        { name: "nonce", type: "bytes32" },
+      ],
+    } as const;
+
+    // Build a voucher + signature. `signer` defaults to the approver (minter).
+    async function makeVoucher(
+      ctx: Awaited<ReturnType<typeof deployFixture>>,
+      overrides: Partial<{
+        candidate: string;
+        tier: bigint;
+        deadline: bigint;
+        signer: typeof ctx.minter;
+      }> = {},
+    ) {
+      const { sbt, sbtAddr, candidate, minter } = ctx;
+      const now = BigInt((await ethers.provider.getBlock("latest"))!.timestamp);
+      const approval = {
+        candidate: overrides.candidate ?? candidate.address,
+        tier: overrides.tier ?? 2n,
+        kycHash: ethers.keccak256(ethers.toUtf8Bytes("kyc:candidate")),
+        nominationId: ethers.keccak256(ethers.toUtf8Bytes("nom:0001")),
+        metadataURI: "ipfs://QmCandidateProfile",
+        deadline: overrides.deadline ?? now + 3600n,
+        nonce: ethers.hexlify(ethers.randomBytes(32)),
+      };
+      const domain = {
+        name: "AroSBT",
+        version: "1",
+        chainId: (await ethers.provider.getNetwork()).chainId,
+        verifyingContract: sbtAddr,
+      };
+      const signer = overrides.signer ?? minter;
+      const signature = await signer.signTypedData(domain, MINT_APPROVAL_TYPES, approval);
+      return { approval, signature };
+    }
+
+    it("Should let a candidate mint their own SBT with a valid approver voucher", async function () {
+      const ctx = await loadFixture(deployFixture);
+      const { sbt, candidate, minter } = ctx;
+      const { approval, signature } = await makeVoucher(ctx);
+
+      await expect(sbt.connect(candidate).mintWithApproval(approval, signature))
+        .to.emit(sbt, "MemberAdmitted")
+        .and.to.emit(sbt, "MintApprovalConsumed");
+
+      expect(await sbt.hasSBT(candidate.address)).to.be.true;
+      const data = await sbt.getMemberData(candidate.address);
+      expect(data.tier).to.equal(2n);
+      expect(data.kycHash).to.equal(approval.kycHash);
+      // The approver here is the minter (holds ROLE_MINTER == APPROVER_ROLE).
+      expect(await sbt.APPROVER_ROLE()).to.equal(await ctx.accessManager.ROLE_MINTER());
+      void minter;
+    });
+
+    it("Should reject re-use of the same voucher (replay)", async function () {
+      const ctx = await loadFixture(deployFixture);
+      const { sbt, candidate } = ctx;
+      const { approval, signature } = await makeVoucher(ctx);
+
+      await sbt.connect(candidate).mintWithApproval(approval, signature);
+
+      // Candidate already has an SBT, but the replay guard should trip first.
+      await expect(
+        sbt.connect(candidate).mintWithApproval(approval, signature),
+      ).to.be.revertedWithCustomError(sbt, "ApprovalAlreadyUsed");
+    });
+
+    it("Should reject an expired voucher", async function () {
+      const ctx = await loadFixture(deployFixture);
+      const { sbt, candidate } = ctx;
+      const now = BigInt((await ethers.provider.getBlock("latest"))!.timestamp);
+      const { approval, signature } = await makeVoucher(ctx, { deadline: now - 1n });
+
+      await expect(
+        sbt.connect(candidate).mintWithApproval(approval, signature),
+      ).to.be.revertedWithCustomError(sbt, "ApprovalExpired");
+    });
+
+    it("Should reject when caller is not the voucher candidate", async function () {
+      const ctx = await loadFixture(deployFixture);
+      const { sbt, outsider } = ctx;
+      // Voucher names `candidate`, but `outsider` submits it.
+      const { approval, signature } = await makeVoucher(ctx);
+
+      await expect(
+        sbt.connect(outsider).mintWithApproval(approval, signature),
+      ).to.be.revertedWithCustomError(sbt, "ApprovalCandidateMismatch");
+    });
+
+    it("Should reject a voucher signed by a non-approver", async function () {
+      const ctx = await loadFixture(deployFixture);
+      const { sbt, candidate, operator } = ctx;
+      // operator holds ROLE_OPERATOR, not ROLE_MINTER/APPROVER_ROLE.
+      const { approval, signature } = await makeVoucher(ctx, { signer: operator });
+
+      await expect(
+        sbt.connect(candidate).mintWithApproval(approval, signature),
+      ).to.be.revertedWithCustomError(sbt, "ApprovalSignerNotApprover");
+    });
+  });
 });
 
 // Hoist outsider for use in a nested scope test
