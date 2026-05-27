@@ -306,4 +306,133 @@ describe("AroMediaIncMultiSig", function () {
       expect(address).to.not.equal(ethers.ZeroAddress);
     });
   });
+
+  describe("ERC-7913 End-to-End Signature Validation (regression)", function () {
+    // Regression test for the multisig deployment bug where signer addresses
+    // were ABI-encoded (32 bytes, left-padded with zeros) instead of being
+    // stored as raw 20-byte addresses. OZ's SignatureChecker routes
+    // signer.length == 20 to the EOA ECDSA path; any longer length goes to
+    // the ERC-7913 verifier path. Padded signers silently broke every
+    // multi-sig validation. None of the existing tests exercised the public
+    // isValidSignature path with a real signature, so the bug was invisible.
+    //
+    // This fixture deploys with raw 20-byte addresses (the fix) and uses
+    // ethers.Wallet instances so we can sign the raw hash without an
+    // EIP-191 prefix. The test sends the signature through the public
+    // isValidSignature entry point and asserts the EIP-1271 magic value.
+
+    // Deterministic test private keys (do not use outside tests).
+    const TEST_PK_1 = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
+    const TEST_PK_2 = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d";
+
+    async function deployWithRawSignersFixture() {
+      const [deployer] = await ethers.getSigners();
+
+      const wallet1 = new ethers.Wallet(TEST_PK_1, ethers.provider);
+      const wallet2 = new ethers.Wallet(TEST_PK_2, ethers.provider);
+
+      // Pass raw 20-byte addresses (the fix). ethers will encode each hex
+      // address string as 20 bytes when the parameter type is `bytes`.
+      const signers = [wallet1.address, wallet2.address];
+      const threshold = 2n;
+
+      const ContractFactory = await ethers.getContractFactory("AroMediaIncMultiSig");
+      const multiSig = await ContractFactory.deploy(signers, threshold);
+      await multiSig.waitForDeployment();
+
+      return { multiSig, wallet1, wallet2, threshold };
+    }
+
+    it("Should accept a valid 2-of-2 ERC-7913 multi-signature via isValidSignature", async function () {
+      const { multiSig, wallet1, wallet2 } = await loadFixture(deployWithRawSignersFixture);
+
+      // Original application hash (what the user wants to authorize)
+      const appHash = ethers.keccak256(ethers.toUtf8Bytes("authorize tx"));
+
+      // The contract routes isValidSignature through ERC-7739, which wraps
+      // the app hash as a "PersonalSign" EIP-712 struct under the contract's
+      // domain. We rebuild that nested hash off-chain so we can sign it.
+      const PERSONAL_SIGN_TYPEHASH = ethers.keccak256(
+        ethers.toUtf8Bytes("PersonalSign(bytes prefixed)")
+      );
+      const personalSignStructHash = ethers.keccak256(
+        ethers.AbiCoder.defaultAbiCoder().encode(
+          ["bytes32", "bytes32"],
+          [PERSONAL_SIGN_TYPEHASH, appHash]
+        )
+      );
+      const chainId = (await ethers.provider.getNetwork()).chainId;
+      const domainSeparator = ethers.TypedDataEncoder.hashDomain({
+        name: "AroMediaIncMultiSig",
+        version: "1",
+        chainId,
+        verifyingContract: await multiSig.getAddress(),
+      });
+      const signedHash = ethers.keccak256(
+        ethers.concat(["0x1901", domainSeparator, personalSignStructHash])
+      );
+
+      // Each wallet signs the wrapped hash raw (no EIP-191 prefix).
+      const sig1 = wallet1.signingKey.sign(signedHash).serialized;
+      const sig2 = wallet2.signingKey.sign(signedHash).serialized;
+
+      // OZ requires signers sorted by keccak256(signer) for the dedup check.
+      let signerA: string = wallet1.address;
+      let signerB: string = wallet2.address;
+      let sigA = sig1;
+      let sigB = sig2;
+      if (ethers.keccak256(signerA) > ethers.keccak256(signerB)) {
+        [signerA, signerB] = [signerB, signerA];
+        [sigA, sigB] = [sigB, sigA];
+      }
+
+      // ERC-7913 multi-signature envelope: abi.encode(bytes[] signers, bytes[] signatures).
+      const packed = ethers.AbiCoder.defaultAbiCoder().encode(
+        ["bytes[]", "bytes[]"],
+        [[signerA, signerB], [sigA, sigB]]
+      );
+
+      const result = await multiSig.isValidSignature(appHash, packed);
+
+      // EIP-1271 magic value for isValidSignature(bytes32,bytes).
+      expect(result).to.equal("0x1626ba7e");
+    });
+
+    it("Should reject a single signature when threshold is 2", async function () {
+      const { multiSig, wallet1 } = await loadFixture(deployWithRawSignersFixture);
+
+      const appHash = ethers.keccak256(ethers.toUtf8Bytes("authorize tx"));
+
+      const PERSONAL_SIGN_TYPEHASH = ethers.keccak256(
+        ethers.toUtf8Bytes("PersonalSign(bytes prefixed)")
+      );
+      const personalSignStructHash = ethers.keccak256(
+        ethers.AbiCoder.defaultAbiCoder().encode(
+          ["bytes32", "bytes32"],
+          [PERSONAL_SIGN_TYPEHASH, appHash]
+        )
+      );
+      const chainId = (await ethers.provider.getNetwork()).chainId;
+      const domainSeparator = ethers.TypedDataEncoder.hashDomain({
+        name: "AroMediaIncMultiSig",
+        version: "1",
+        chainId,
+        verifyingContract: await multiSig.getAddress(),
+      });
+      const signedHash = ethers.keccak256(
+        ethers.concat(["0x1901", domainSeparator, personalSignStructHash])
+      );
+
+      const sig1 = wallet1.signingKey.sign(signedHash).serialized;
+
+      const packed = ethers.AbiCoder.defaultAbiCoder().encode(
+        ["bytes[]", "bytes[]"],
+        [[wallet1.address], [sig1]]
+      );
+
+      const result = await multiSig.isValidSignature(appHash, packed);
+      // Below threshold: must NOT return the magic value.
+      expect(result).to.equal("0xffffffff");
+    });
+  });
 });
