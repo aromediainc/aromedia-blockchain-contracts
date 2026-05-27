@@ -25,19 +25,16 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
     // TYPES
     // =========================================================================
 
-    /// @notice Membership tier levels within the ARO ecosystem
-    enum Tier {
-        STANDARD,     // 0 - Default tier
-        VERIFIED,     // 1 - KYC/KYB verified
-        TRUSTED,      // 2 - Established member with track record
-        FOUNDING      // 3 - Founding member
-    }
-
     /// @notice On-chain member data stored per SBT
+    /// @dev `tier` is an opaque identifier whose meaning is defined off-chain
+    ///      in the admin backend, not an on-chain enum. No on-chain logic
+    ///      branches on tier, so tiers can be created, renamed, reordered, or
+    ///      retired entirely off-chain with no contract redeployment. Tier 0
+    ///      is the conventional default ("standard").
     struct MemberData {
         uint256 memberId;
         uint256 issuanceDate;
-        Tier tier;
+        uint256 tier;
         bytes32 kycHash;
     }
 
@@ -69,7 +66,7 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
         address indexed member,
         uint256 indexed tokenId,
         uint256 memberId,
-        Tier tier,
+        uint256 tier,
         bytes32 kycHash
     );
 
@@ -84,8 +81,8 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
     event TierUpdated(
         address indexed member,
         uint256 indexed tokenId,
-        Tier oldTier,
-        Tier newTier
+        uint256 oldTier,
+        uint256 newTier
     );
 
     // =========================================================================
@@ -119,7 +116,7 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
      * @param to The address receiving the SBT
      * @param kycHash Hash of the member's KYC/KYB documentation
      * @param metadataURI IPFS URI for off-chain profile metadata
-     * @param tier Initial membership tier
+     * @param tier Initial membership tier (opaque, off-chain-defined)
      * @return tokenId The minted token ID
      * @dev Only callable by ROLE_MINTER via AccessManager.
      *      Each address may hold at most one SBT.
@@ -128,13 +125,13 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
         address to,
         bytes32 kycHash,
         string memory metadataURI,
-        Tier tier
+        uint256 tier
     ) public restricted returns (uint256) {
         return _mintSBT(to, kycHash, metadataURI, tier);
     }
 
     /**
-     * @notice Convenience mint with default STANDARD tier
+     * @notice Convenience mint with default tier 0
      * @param to The address receiving the SBT
      * @param kycHash Hash of KYC/KYB documentation
      * @param metadataURI IPFS URI for profile metadata
@@ -145,7 +142,7 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
         bytes32 kycHash,
         string memory metadataURI
     ) public restricted returns (uint256) {
-        return _mintSBT(to, kycHash, metadataURI, Tier.STANDARD);
+        return _mintSBT(to, kycHash, metadataURI, 0);
     }
 
     /**
@@ -155,7 +152,7 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
         address to,
         bytes32 kycHash,
         string memory metadataURI,
-        Tier tier
+        uint256 tier
     ) internal returns (uint256) {
         if (_hasSBT[to]) revert AlreadyHasSBT(to);
 
@@ -211,11 +208,11 @@ contract AroSBT is ERC721, ERC721Enumerable, ERC721URIStorage, ERC721Pausable, A
     /**
      * @notice Update a member's tier
      * @param tokenId The SBT token ID
-     * @param newTier The new tier to assign
+     * @param newTier The new tier to assign (opaque, off-chain-defined)
      */
-    function setTier(uint256 tokenId, Tier newTier) public restricted {
+    function setTier(uint256 tokenId, uint256 newTier) public restricted {
         _requireOwned(tokenId);
-        Tier oldTier = _memberData[tokenId].tier;
+        uint256 oldTier = _memberData[tokenId].tier;
         _memberData[tokenId].tier = newTier;
         emit TierUpdated(ownerOf(tokenId), tokenId, oldTier, newTier);
     }

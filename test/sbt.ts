@@ -41,7 +41,7 @@ describe("AroSBT + AroNomination", function () {
     await accessManager.connect(admin).setTargetFunctionRole(
       sbtAddr,
       [
-        sbt.interface.getFunction("mint(address,bytes32,string,uint8)").selector,
+        sbt.interface.getFunction("mint(address,bytes32,string,uint256)").selector,
         sbt.interface.getFunction("mint(address,bytes32,string)").selector,
       ],
       ROLE_MINTER
@@ -143,7 +143,7 @@ describe("AroSBT + AroNomination", function () {
       const kycHash = ethers.keccak256(ethers.toUtf8Bytes("kyc:candidate"));
 
       await expect(
-        sbt.connect(minter)["mint(address,bytes32,string,uint8)"](candidate.address, kycHash, "ipfs://QmTest", 0)
+        sbt.connect(minter)["mint(address,bytes32,string,uint256)"](candidate.address, kycHash, "ipfs://QmTest", 0)
       ).to.emit(sbt, "MemberAdmitted");
 
       expect(await sbt.hasSBT(candidate.address)).to.be.true;
@@ -592,7 +592,7 @@ describe("AroSBT + AroNomination", function () {
 
       // Step 3: Admin mints SBT for candidate
       const kycHash = ethers.keccak256(ethers.toUtf8Bytes(`kyc:${candidate.address}`));
-      await sbt.connect(minter)["mint(address,bytes32,string,uint8)"](candidate.address, kycHash, "ipfs://QmCandidate", 1);
+      await sbt.connect(minter)["mint(address,bytes32,string,uint256)"](candidate.address, kycHash, "ipfs://QmCandidate", 1);
 
       expect(await sbt.hasSBT(candidate.address)).to.be.true;
       const data = await sbt.getMemberData(candidate.address);

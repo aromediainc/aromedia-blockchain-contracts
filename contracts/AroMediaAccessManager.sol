@@ -252,7 +252,7 @@ contract AroMediaAccessManager is AccessManager, Ownable {
      */
     function wireSBT(address sbt) external onlyOwner {
         // Minting: ROLE_MINTER
-        _setTargetFunctionRole(sbt, bytes4(keccak256("mint(address,bytes32,string,uint8)")), ROLE_MINTER);
+        _setTargetFunctionRole(sbt, bytes4(keccak256("mint(address,bytes32,string,uint256)")), ROLE_MINTER);
         _setTargetFunctionRole(sbt, bytes4(keccak256("mint(address,bytes32,string)")), ROLE_MINTER);
 
         // Pausing: ROLE_PAUSER
@@ -261,7 +261,7 @@ contract AroMediaAccessManager is AccessManager, Ownable {
 
         // Member management: ROLE_OPERATOR
         _setTargetFunctionRole(sbt, bytes4(keccak256("revoke(uint256)")), ROLE_OPERATOR);
-        _setTargetFunctionRole(sbt, bytes4(keccak256("setTier(uint256,uint8)")), ROLE_OPERATOR);
+        _setTargetFunctionRole(sbt, bytes4(keccak256("setTier(uint256,uint256)")), ROLE_OPERATOR);
         _setTargetFunctionRole(sbt, bytes4(keccak256("updateKycHash(uint256,bytes32)")), ROLE_OPERATOR);
     }
 
@@ -358,7 +358,7 @@ contract AroMediaAccessManager is AccessManager, Ownable {
         // =====================================================================
 
         // Minting: ROLE_MINTER
-        _setTargetFunctionRole(sbt, bytes4(keccak256("mint(address,bytes32,string,uint8)")), ROLE_MINTER);
+        _setTargetFunctionRole(sbt, bytes4(keccak256("mint(address,bytes32,string,uint256)")), ROLE_MINTER);
         _setTargetFunctionRole(sbt, bytes4(keccak256("mint(address,bytes32,string)")), ROLE_MINTER);
 
         // Pausing: ROLE_PAUSER
@@ -367,7 +367,7 @@ contract AroMediaAccessManager is AccessManager, Ownable {
 
         // Member management: ROLE_OPERATOR
         _setTargetFunctionRole(sbt, bytes4(keccak256("revoke(uint256)")), ROLE_OPERATOR);
-        _setTargetFunctionRole(sbt, bytes4(keccak256("setTier(uint256,uint8)")), ROLE_OPERATOR);
+        _setTargetFunctionRole(sbt, bytes4(keccak256("setTier(uint256,uint256)")), ROLE_OPERATOR);
         _setTargetFunctionRole(sbt, bytes4(keccak256("updateKycHash(uint256,bytes32)")), ROLE_OPERATOR);
 
         // =====================================================================
