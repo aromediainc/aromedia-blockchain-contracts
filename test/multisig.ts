@@ -4,9 +4,12 @@ import { loadFixture } from "@nomicfoundation/hardhat-toolbox/network-helpers";
 import { AroMediaIncMultiSig } from "../typechain-types";
 
 describe("AroMediaIncMultiSig", function () {
-  // Helper function to encode signer address as bytes
+  // ERC-7913 EOA signer = raw 20-byte address. Returning the hex string
+  // unchanged (it is already 20 bytes) routes the contract to the EOA path
+  // in OpenZeppelin's SignatureChecker. Wrapping with AbiCoder.encode(address)
+  // produces 32 left-padded bytes and silently breaks signature validation.
   function encodeSigner(address: string): string {
-    return ethers.AbiCoder.defaultAbiCoder().encode(["address"], [address]);
+    return address;
   }
 
   // Shared fixture for testing
