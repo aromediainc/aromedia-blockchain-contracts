@@ -51,14 +51,14 @@ export default buildModule("AroMediaIncMultiSigModule", (m) => {
     );
   }
 
-  // ABI-encode each signer address as bytes for MultiSignerERC7913 constructor
-  // The contract expects bytes[] where each element is an ABI-encoded address
-  const { ethers } = require("ethers");
-  const encodedSigners = signers.map((addr: string) =>
-    ethers.AbiCoder.defaultAbiCoder().encode(["address"], [addr])
-  );
-
-  const aroMediaIncMultiSig = m.contract("AroMediaIncMultiSig", [encodedSigners, threshold]);
+  // Pass each signer as the raw 20-byte EOA address per ERC-7913.
+  // The bytes[] parameter on MultiSignerERC7913 routes on signer.length:
+  // length == 20 → EOA path (ECDSA recover); length > 20 → ERC-7913 verifier
+  // path (first 20 bytes = verifier contract). ABI-encoding an address yields
+  // 32 bytes of left-padded data, which puts the contract on the verifier
+  // path with address(0) as the verifier and breaks signature validation.
+  // The hex address strings are already 20 bytes; pass them through directly.
+  const aroMediaIncMultiSig = m.contract("AroMediaIncMultiSig", [signers, threshold]);
 
   return { aroMediaIncMultiSig };
 });
