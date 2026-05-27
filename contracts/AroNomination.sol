@@ -6,6 +6,7 @@ import {AccessManaged} from "@openzeppelin/contracts/access/manager/AccessManage
 import {AroSBT} from "./AroSBT.sol";
 
 /// @custom:security-contact security@aro.media
+/// @custom:deprecated The on-chain nomination and vouching flow is being migrated off-chain. See notice below.
 /**
  * @author  Aro Media Dev Lab.
  * @title   ARO Nomination and Vouching System.
@@ -14,6 +15,24 @@ import {AroSBT} from "./AroSBT.sol";
  *          Existing SBT holders nominate candidates, other holders vouch for them,
  *          and once the configurable threshold is reached the candidate becomes eligible
  *          for admin review and SBT minting.
+ *
+ * @dev     DEPRECATED (2026-05-25 Engineering Sync): The nomination and vouching workflow is
+ *          being moved to the admin backend (aromedia-admin-portal). An on-chain record of
+ *          nominators and vouchers exposes the social graph of prospective members publicly,
+ *          and anyone can mine that graph to identify or target candidates and vouchers. The
+ *          AroSBT membership token remains on-chain because the membership outcome is what
+ *          needs to be publicly verifiable; the *process* should not be.
+ *
+ *          New flow (off-chain):
+ *            user submits details
+ *              -> KYC via DIDit
+ *              -> admin review in backend
+ *              -> community vouching at app level (yes/no/abstain)
+ *              -> threshold check
+ *              -> mint AroSBT
+ *
+ *          Do not add features here. New consumers must use the admin backend API. This
+ *          contract will be removed once the dapp and SDK consumers have migrated.
  */
 contract AroNomination is AccessManaged {
 
