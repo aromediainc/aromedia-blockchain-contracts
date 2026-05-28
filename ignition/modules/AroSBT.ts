@@ -1,8 +1,12 @@
+import AroMediaAccessManagerModule from "./AroMediaAccessManager";
 import { buildModule } from "@nomicfoundation/hardhat-ignition/modules";
 
-const ACCESS_MANAGER = "0x3BA2b821354921dBD9509583d5B319105c70eD03";
-
 export default buildModule("AroSBTModule", (m) => {
-  const aroSBT = m.contract("AroSBT", [ACCESS_MANAGER]);
+  // Bind to the AccessManager deployed in this run rather than a hardcoded
+  // address. The previous hardcoded value pointed at the old Sepolia
+  // AccessManager, which would leave a fresh SBT deployment governed by a
+  // dead authority. Sourcing it via useModule keeps the whole set coherent.
+  const { accessManager } = m.useModule(AroMediaAccessManagerModule);
+  const aroSBT = m.contract("AroSBT", [accessManager]);
   return { aroSBT };
 });
