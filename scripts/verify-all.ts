@@ -50,9 +50,12 @@ const EXPLORER_URLS: Record<string, string> = {
 const CONTRACT_DISPLAY_NAMES: Record<string, string> = {
   AroMediaIncMultiSig: "AroMediaIncMultiSig (Multi-Signature Wallet)",
   AroMediaAccessManager: "AroMediaAccessManager (Access Control)",
+  AroSBT: "AroSBT (Soulbound Identity Token)",
   AroMediaRWA: "AroMediaRWA (Security Token)",
   AroMediaAssetsRegistry: "AroMediaAssetsRegistry (NFT Asset Registry)",
   ForcedTransferManager: "ForcedTransferManager (Regulatory Compliance)",
+  cAROUSD: "cAROUSD (Confidential USD, ERC-7984)",
+  AroLiquidityCommitment: "AroLiquidityCommitment (cAROUSD mint/redeem venue)",
 };
 
 interface DeploymentState {
