@@ -20,11 +20,17 @@ const config: HardhatUserConfig = {
     'mainnet': {
       url: 'https://mainnet.infura.io/v3/' + (process.env.INFURA_API_KEY || ''),
       accounts: [process.env.WALLET_KEY as string],
+      // Required so @fhevm/hardhat-plugin can classify this as Ethereum mainnet.
+      chainId: 1,
     },
     // Ethereum Sepolia testnet
     'sepolia': {
       url: 'https://ethereum-sepolia-rpc.publicnode.com',
       accounts: [process.env.WALLET_KEY as string],
+      // Required so @fhevm/hardhat-plugin can classify this as Ethereum sepolia.
+      // Without it, the plugin reads network.config.chainId as undefined and
+      // rejects the network ("only supports ... sepolia or mainnet").
+      chainId: 11155111,
     },
     // Base mainnet
     'base-mainnet': {
