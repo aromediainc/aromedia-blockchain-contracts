@@ -1,5 +1,17 @@
 /**
  * @file scripts/post-deploy-wiring.ts
+ *
+ * @deprecated Superseded by the Deployment Setup section on the admin
+ * portal's /access-control page (aromedia-admin-portal). The portal
+ * escalates the same two AccessManager calls
+ * (configureAccessControlForAllContracts + grantRole(ROLE_MINTER,
+ * approver, 0)) as one multisig transaction through the standard
+ * UserOperation pipeline. Prefer the portal for new deployments.
+ *
+ * This script remains runnable as a fallback for one release cycle.
+ * Planned removal in the next contracts release once the portal feature
+ * is in use.
+ *
  * @description Post-deployment access-control wiring for the core Aro Media
  *              contract set, executed THROUGH the multisig using the admin
  *              portal's ERC-4337 v0.8 + ERC-7913 method via the shared

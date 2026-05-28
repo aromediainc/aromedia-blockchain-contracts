@@ -1,5 +1,13 @@
 /**
  * @file scripts/lib/multisig-userop.ts
+ *
+ * @deprecated Supporting library for the deprecated post-deploy-wiring.ts
+ * and wire-confidential-rail.ts scripts. Both scripts (and this helper)
+ * are superseded by the Deployment Setup section on the admin portal's
+ * /access-control page. Kept runnable for one release cycle; planned
+ * removal alongside the deprecated scripts in the next contracts
+ * release.
+ *
  * @description Shared helpers for executing transactions through
  *              AroMediaIncMultiSig using the same ERC-4337 v0.8 +
  *              ERC-7913 method the admin portal uses

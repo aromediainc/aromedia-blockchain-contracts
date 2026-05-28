@@ -1,5 +1,18 @@
 /**
  * @file scripts/wire-confidential-rail.ts
+ *
+ * @deprecated Superseded by the Deployment Setup section on the admin
+ * portal's /access-control page (aromedia-admin-portal). The portal
+ * escalates the same 10-call rail wiring batch (5 setTargetFunctionRole
+ * + 5 grantRole on AccessManager covering cAROUSD and
+ * AroLiquidityCommitment) as one multisig transaction through the
+ * standard UserOperation pipeline. Prefer the portal for new
+ * deployments.
+ *
+ * This script remains runnable as a fallback for one release cycle.
+ * Planned removal in the next contracts release once the portal feature
+ * is in use.
+ *
  * @description Post-deployment role wiring for the Aro Confidential Payment rail
  *              (briefs/04-CONFIDENTIAL-PAYROLL.md), executed THROUGH the
  *              multisig via the shared scripts/lib/multisig-userop helper.
