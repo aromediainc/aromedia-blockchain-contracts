@@ -1,9 +1,10 @@
 {
-  "AroMediaIncMultiSigModule#AroMediaIncMultiSig": "0x8d2A0721f124464B8937994D5F72cFec180F314B",
-  "AroMediaAccessManagerModule#AroMediaAccessManager": "0x3BA2b821354921dBD9509583d5B319105c70eD03",
-  "AroMediaRWAModule#AroMediaRWA": "0xa5292d74f8baCF0A3e68302F2CA8032bc9F6765b",
-  "AroMediaAssetsRegistryModule#AroMediaAssetsRegistry": "0x17d9Dc6a0c8D043058193C836ed001235bACE5fe",
-  "ForcedTransferManagerModule#ForcedTransferManager": "0x92D447b7E585B48CA405DbAaFe0a6C1D0682678c",
-  "AroSBTModule#AroSBT": "0xc1562aD0232271Bb3F5D0E555F43AD645C3A5dAf",
-  "AroNominationModule#AroNomination": "0xF86305E1B89C778a8f92Eb6510138865a97842F8"
+  "AroMediaIncMultiSigModule#AroMediaIncMultiSig": "0x6527c5F8F713435CfFB3CcCEF8E5A6DF0F3CFB20",
+  "AroMediaAccessManagerModule#AroMediaAccessManager": "0x6b8600FaD1549D7bBa9A7Dd40e0f7D1cf2046168",
+  "AroSBTModule#AroSBT": "0xE4151d629aC7cfe05f00bC593426e80cD6e6fde3",
+  "AroMediaRWAModule#AroMediaRWA": "0x723a7F57bF2d23011f584Eb155a9f7AEbCfCaf12",
+  "AroMediaAssetsRegistryModule#AroMediaAssetsRegistry": "0xa0ccaAAaCC7A97F0aFa7fa9db5B0a09EB8933f9d",
+  "ForcedTransferManagerModule#ForcedTransferManager": "0xcEa2CD3ceB141Ac18F38DBBD018C8d77feF44fA6",
+  "cAROUSDModule#cAROUSD": "0xa76BBE008611a9416e709b712b3f72fB0D000Fc2",
+  "AroLiquidityCommitmentModule#AroLiquidityCommitment": "0xe744c518Fc436FFE55e2fb84F1a2F6B921e6f5d4"
 }
