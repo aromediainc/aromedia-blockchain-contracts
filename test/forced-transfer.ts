@@ -41,14 +41,14 @@ describe("ForcedTransferManager", function () {
     await forcedTransferManager.waitForDeployment();
     const forcedTransferManagerAddr = await forcedTransferManager.getAddress();
 
-    // Deploy SBT (required by wireAllContracts)
+    // Deploy SBT (required by configureAccessControlForAllContracts)
     const AroSBT = await ethers.getContractFactory("AroSBT");
     const sbt = await AroSBT.deploy(accessManagerAddr);
     await sbt.waitForDeployment();
     const sbtAddr = await sbt.getAddress();
 
     // Wire all contracts with the AccessManager (nomination is off-chain now)
-    await accessManager.connect(admin).wireAllContracts(tokenAddr, assetsRegistryAddr, forcedTransferManagerAddr, sbtAddr);
+    await accessManager.connect(admin).configureAccessControlForAllContracts(tokenAddr, assetsRegistryAddr, forcedTransferManagerAddr, sbtAddr);
 
     // Grant roles
     await accessManager.connect(admin).grantRole(ROLE_PROTOCOL_ADMIN, protocolAdmin.address, 0);
@@ -125,7 +125,7 @@ describe("ForcedTransferManager", function () {
       
       const ForcedTransferManager = await ethers.getContractFactory("ForcedTransferManager");
       const newManager = await ForcedTransferManager.deploy(await accessManager.getAddress());
-      await accessManager.connect(admin).wireForcedTransferManager(await newManager.getAddress());
+      await accessManager.connect(admin).configureAccessControlForForcedTransferManager(await newManager.getAddress());
 
       await expect(newManager.connect(admin).configure(
         await rwaToken.getAddress(),
@@ -200,7 +200,7 @@ describe("ForcedTransferManager", function () {
       // Deploy new manager without configuration
       const ForcedTransferManager = await ethers.getContractFactory("ForcedTransferManager");
       const newManager = await ForcedTransferManager.deploy(await accessManager.getAddress());
-      await accessManager.connect(admin).wireForcedTransferManager(await newManager.getAddress());
+      await accessManager.connect(admin).configureAccessControlForForcedTransferManager(await newManager.getAddress());
 
       await expect(
         newManager.connect(treasuryController1).initiate(

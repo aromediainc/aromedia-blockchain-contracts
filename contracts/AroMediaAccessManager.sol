@@ -169,7 +169,7 @@ contract AroMediaAccessManager is AccessManager, Ownable {
      *      - ROLE_PROTOCOL_ADMIN: setForcedTransferManager
      *      Note: forcedTransfer uses onlyForcedTransferManager modifier (not AccessManaged)
      */
-    function wireRWAToken(address rwaToken) external onlyOwner {
+    function configureAccessControlForRWAToken(address rwaToken) external onlyOwner {
         // Minting: ROLE_MINTER
         _setTargetFunctionRole(rwaToken, bytes4(keccak256("issue(address,uint256)")), ROLE_MINTER);
 
@@ -199,7 +199,7 @@ contract AroMediaAccessManager is AccessManager, Ownable {
      *      - ROLE_AUDITOR: approveAuditor
      *      - ROLE_ORG_ADMIN: approveOrgAdmin, cancel
      */
-    function wireForcedTransferManager(address forcedTransferManager) external onlyOwner {
+    function configureAccessControlForForcedTransferManager(address forcedTransferManager) external onlyOwner {
         // Configuration: ROLE_ORG_ADMIN
         _setTargetFunctionRole(forcedTransferManager, bytes4(keccak256("configure(address,address)")), ROLE_ORG_ADMIN);
         _setTargetFunctionRole(forcedTransferManager, bytes4(keccak256("setRWAToken(address)")), ROLE_ORG_ADMIN);
@@ -229,7 +229,7 @@ contract AroMediaAccessManager is AccessManager, Ownable {
      *      - ROLE_MINTER: safeMint
      *      - ROLE_PAUSER: pause, unpause
      */
-    function wireAssetsRegistry(address assetsRegistry) external onlyOwner {
+    function configureAccessControlForAssetsRegistry(address assetsRegistry) external onlyOwner {
         // Minting: ROLE_MINTER
         _setTargetFunctionRole(assetsRegistry, bytes4(keccak256("safeMint(address,string)")), ROLE_MINTER);
 
@@ -250,7 +250,7 @@ contract AroMediaAccessManager is AccessManager, Ownable {
      *      - ROLE_PAUSER: pause, unpause
      *      - ROLE_OPERATOR: revoke, setTier, updateKycHash
      */
-    function wireSBT(address sbt) external onlyOwner {
+    function configureAccessControlForSBT(address sbt) external onlyOwner {
         // Minting: ROLE_MINTER
         _setTargetFunctionRole(sbt, bytes4(keccak256("mint(address,bytes32,string,uint256)")), ROLE_MINTER);
         _setTargetFunctionRole(sbt, bytes4(keccak256("mint(address,bytes32,string)")), ROLE_MINTER);
@@ -278,7 +278,7 @@ contract AroMediaAccessManager is AccessManager, Ownable {
      * @dev AroNomination is intentionally not wired: the nomination and
      *      vouching flow has moved off-chain to the admin backend.
      */
-    function wireAllContracts(
+    function configureAccessControlForAllContracts(
         address rwaToken,
         address assetsRegistry,
         address forcedTransferManager,
