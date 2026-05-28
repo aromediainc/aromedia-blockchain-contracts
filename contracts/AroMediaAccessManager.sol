@@ -266,22 +266,6 @@ contract AroMediaAccessManager is AccessManager, Ownable {
     }
 
     // =========================================================================
-    // ROLE WIRING - NOMINATION
-    // =========================================================================
-
-    /**
-     * @notice Configure function permissions for the AroNomination contract
-     * @param nomination Address of the AroNomination contract
-     * @dev Sets up the following role -> function mappings:
-     *      - ROLE_OPERATOR: clearNomination, setThreshold, setSBTContract
-     */
-    function wireNomination(address nomination) external onlyOwner {
-        _setTargetFunctionRole(nomination, bytes4(keccak256("clearNomination(address)")), ROLE_OPERATOR);
-        _setTargetFunctionRole(nomination, bytes4(keccak256("setThreshold(uint256)")), ROLE_OPERATOR);
-        _setTargetFunctionRole(nomination, bytes4(keccak256("setSBTContract(address)")), ROLE_OPERATOR);
-    }
-
-    // =========================================================================
     // BATCH WIRING
     // =========================================================================
 
@@ -290,13 +274,15 @@ contract AroMediaAccessManager is AccessManager, Ownable {
      * @param rwaToken Address of the AroMediaRWA contract
      * @param assetsRegistry Address of the AroMediaAssetsRegistry contract
      * @param forcedTransferManager Address of the ForcedTransferManager contract
+     * @param sbt Address of the AroSBT contract
+     * @dev AroNomination is intentionally not wired: the nomination and
+     *      vouching flow has moved off-chain to the admin backend.
      */
     function wireAllContracts(
-        address rwaToken, 
-        address assetsRegistry, 
+        address rwaToken,
+        address assetsRegistry,
         address forcedTransferManager,
-        address sbt,
-        address nomination
+        address sbt
     ) external onlyOwner {
         // =====================================================================
         // Wire RWA Token
@@ -369,14 +355,5 @@ contract AroMediaAccessManager is AccessManager, Ownable {
         _setTargetFunctionRole(sbt, bytes4(keccak256("revoke(uint256)")), ROLE_OPERATOR);
         _setTargetFunctionRole(sbt, bytes4(keccak256("setTier(uint256,uint256)")), ROLE_OPERATOR);
         _setTargetFunctionRole(sbt, bytes4(keccak256("updateKycHash(uint256,bytes32)")), ROLE_OPERATOR);
-
-        // =====================================================================
-        // Wire Nomination
-        // =====================================================================
-
-        // Admin operations: ROLE_OPERATOR
-        _setTargetFunctionRole(nomination, bytes4(keccak256("clearNomination(address)")), ROLE_OPERATOR);
-        _setTargetFunctionRole(nomination, bytes4(keccak256("setThreshold(uint256)")), ROLE_OPERATOR);
-        _setTargetFunctionRole(nomination, bytes4(keccak256("setSBTContract(address)")), ROLE_OPERATOR);
     }
 }

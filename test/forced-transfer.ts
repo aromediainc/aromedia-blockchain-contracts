@@ -47,14 +47,8 @@ describe("ForcedTransferManager", function () {
     await sbt.waitForDeployment();
     const sbtAddr = await sbt.getAddress();
 
-    // Deploy Nomination (required by wireAllContracts)
-    const AroNomination = await ethers.getContractFactory("AroNomination");
-    const nomination = await AroNomination.deploy(accessManagerAddr, sbtAddr, 3);
-    await nomination.waitForDeployment();
-    const nominationAddr = await nomination.getAddress();
-
-    // Wire all contracts with the AccessManager
-    await accessManager.connect(admin).wireAllContracts(tokenAddr, assetsRegistryAddr, forcedTransferManagerAddr, sbtAddr, nominationAddr);
+    // Wire all contracts with the AccessManager (nomination is off-chain now)
+    await accessManager.connect(admin).wireAllContracts(tokenAddr, assetsRegistryAddr, forcedTransferManagerAddr, sbtAddr);
 
     // Grant roles
     await accessManager.connect(admin).grantRole(ROLE_PROTOCOL_ADMIN, protocolAdmin.address, 0);
