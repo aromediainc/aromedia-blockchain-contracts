@@ -55,6 +55,11 @@ const DEPLOYMENT_ORDER: DeploymentModule[] = [
     description: "Access Control Manager",
   },
   {
+    name: "AroSBT",
+    modulePath: "ignition/modules/AroSBT.ts",
+    description: "Soulbound Identity Token (ERC-5192)",
+  },
+  {
     name: "AroMediaRWA",
     modulePath: "ignition/modules/AroMediaRWA.ts",
     description: "RWA Security Token",
