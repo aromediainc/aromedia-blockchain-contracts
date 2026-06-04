@@ -10,7 +10,10 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
  * @author  Aro Media Dev Lab.
  * @title   Aro Media Access Manager.
  * @dev     Report Any Vulnerabilities to security@aro.media.
- * @notice  Centralized access control manager for all Aro Media contracts, owned by the Company's MultiSig.
+ * @notice  Centralized access control manager for all Aro Media contracts. Deployed
+ *          with the deployer as the initial authority so deploy-time wiring can run
+ *          as plain EOA transactions, then handed off to the Organization's MultiSig
+ *          post-setup (grant ADMIN_ROLE -> transferOwnership -> deployer renounces).
  */
 contract AroMediaAccessManager is AccessManager, Ownable {
     // =========================================================================
@@ -139,10 +142,19 @@ contract AroMediaAccessManager is AccessManager, Ownable {
     // CONSTRUCTOR
     // =========================================================================
 
-    constructor(address multiSigOwner) AccessManager(multiSigOwner) Ownable(multiSigOwner) {
-        // Grant the MultiSig owner the ORG_ADMIN role (ADMIN_ROLE)
-        // Note: ADMIN_ROLE is automatically granted to the initial admin in AccessManager
-        
+    /**
+     * @param initialAdmin Address that receives ORG_ADMIN (ADMIN_ROLE) and Ownable
+     *        ownership at construction. This is the deployer EOA: it runs the
+     *        deploy-time wiring (configureAccessControlFor*, role grants) as cheap
+     *        direct transactions, then hands authority to the MultiSig via
+     *        grant ADMIN_ROLE -> transferOwnership -> renounce. Bootstrapping is
+     *        deliberately decoupled from the MultiSig so a single broken or
+     *        not-yet-ready signer set cannot block setup.
+     */
+    constructor(address initialAdmin) AccessManager(initialAdmin) Ownable(initialAdmin) {
+        // ADMIN_ROLE (ORG_ADMIN) is automatically granted to initialAdmin by AccessManager.
+        // Ownable ownership is also initialAdmin. Both must be moved together at handoff.
+
         // Set up role hierarchy: ORG_ADMIN can manage all other roles
         _setRoleAdmin(ROLE_PROTOCOL_ADMIN, ROLE_ORG_ADMIN);
         _setRoleAdmin(ROLE_TREASURY_CONTROLLER, ROLE_ORG_ADMIN);
