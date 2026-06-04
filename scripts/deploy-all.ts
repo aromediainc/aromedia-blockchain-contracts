@@ -3,8 +3,11 @@
  * @description Deploys all AroMedia contracts in the correct order using Hardhat Ignition.
  *
  * Deployment Order:
- * 1. AroMediaIncMultiSig - Smart Contract Wallet (requires MULTISIG_SIGNERS and MULTISIG_THRESHOLD env vars)
- * 2. AroMediaAccessManager - Access control (uses MultiSig as initial authority)
+ * 1. AroMediaIncMultiSig - Smart Contract Wallet (requires MULTISIG_SIGNERS and MULTISIG_THRESHOLD env vars).
+ *                          Used as the RWA treasury and as the eventual authority handoff target.
+ * 2. AroMediaAccessManager - Access control. Deployed with the DEPLOYER as initial authority
+ *                            (ADMIN_ROLE + Ownable owner) so setup runs as plain EOA txns;
+ *                            authority is handed to the MultiSig afterwards (handoff-authority.ts).
  * 3. AroMediaRWA - Security Token (uses AccessManager)
  * 4. AroMediaAssetsRegistry - Asset Registry (uses AccessManager)
  *
@@ -154,10 +157,15 @@ async function main() {
   console.log("\n" + "=".repeat(60));
   console.log("Deployment Complete!");
   console.log("=".repeat(60));
-  console.log("\nNext Steps:");
-  console.log("  1. Run verification: npx hardhat run scripts/verify-all.ts --network " + network);
-  console.log("  2. Configure roles in AccessManager");
-  console.log("  3. Set up token parameters");
+  console.log("\nNext Steps (authority rests with the DEPLOYER until step 4):");
+  console.log("  1. Verify: npx hardhat run scripts/verify-all.ts --network " + network);
+  console.log("  2. Wire access control (deployer EOA): APPROVER_ADDRESS=0x... npx hardhat run scripts/wire-access-control.ts --network " + network);
+  console.log("  3. Wire the confidential rail as the deployer (if cAROUSD deployed).");
+  console.log("  4. Hand off to the multisig: npx hardhat run scripts/handoff-authority.ts --network " + network);
+  console.log("");
+  console.log("  Note: post-deploy-wiring.ts / wire-confidential-rail.ts and the admin portal");
+  console.log("  Deployment Setup run THROUGH the multisig, so they apply only AFTER handoff (step 4),");
+  console.log("  i.e. as ongoing governance -- not for the initial bootstrap above.");
   console.log("=".repeat(60) + "\n");
 }
 
