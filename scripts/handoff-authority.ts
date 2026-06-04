@@ -225,11 +225,11 @@ async function main() {
 
   // --- Verify final state ----------------------------------------------------
   const finalOwner: string = await am.owner();
-  const [deployerStillAdmin] = await am.hasRole(ROLE_ORG_ADMIN, deployer.address);
+  const [deployerStillOperator] = await am.hasRole(ROLE_OPERATOR, deployer.address);
   console.log("\nHandoff complete.");
   console.log(`  owner            : ${finalOwner}`);
-  console.log(`  deployer is admin: ${deployerStillAdmin}`);
-  if (finalOwner.toLowerCase() !== multisigAddr.toLowerCase() || deployerStillAdmin) {
+  console.log(`  deployer is operator: ${deployerStillOperator}`);
+  if (finalOwner.toLowerCase() !== multisigAddr.toLowerCase() || deployerStillOperator) {
     throw new Error("Post-handoff state is not as expected. Inspect the AccessManager before relying on it.");
   }
 }
