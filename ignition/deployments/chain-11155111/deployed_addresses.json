@@ -5,6 +5,6 @@
   "AroMediaRWAModule#AroMediaRWA": "0x15014fd20111c4Ad8219ed1DC9Bbdb3453AE60aB",
   "AroMediaAssetsRegistryModule#AroMediaAssetsRegistry": "0x521a1B07C89bc7494Eda6C22acd909B36C2A6fD0",
   "ForcedTransferManagerModule#ForcedTransferManager": "0x7613e2Bc20E697EBa02Bf7891a96c6857acB5ED3",
-  "cAROUSDModule#cAROUSD": "0x9E918271ef63Ed2449628c62b09EB7A87566f475",
-  "AroLiquidityCommitmentModule#AroLiquidityCommitment": "0x0b79Af3403e053917D9579671b6239a502462B7e"
+  "cAROUSDModule#cAROUSD": "0x5966c30B33D05222D63f359a81910239f594e09C",
+  "AroLiquidityCommitmentModule#AroLiquidityCommitment": "0xC7F864De358E2571b969FfF461Cc4606A8a30ED2"
 }
