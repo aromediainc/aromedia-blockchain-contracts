@@ -23,7 +23,7 @@ import {CoprocessorConfig} from "@fhevm/solidity/lib/Impl.sol";
  *          the mock ACL/Coprocessor (0x50157C.../0xe3a910...), which are not the
  *          live Sepolia FHEVM hosts, so every FHE op (asEuint64/mint) reverted
  *          with empty data. The Sepolia branch below uses the real hosts from
- *          @fhevm/solidity's ZamaConfig (verified against docs.zama.org).
+ *          fhevm/solidity's ZamaConfig (verified against docs.zama.org).
  *
  *          For Ethereum mainnet, add an `block.chainid == 1` branch or swap for
  *          {ZamaEthereumConfig}.
