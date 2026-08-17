@@ -1,0 +1,10 @@
+{
+  "AroMediaIncMultiSigModule#AroMediaIncMultiSig": "0xbd4be1a7E2E262E8aa86a9094C84fb6171f41cfD",
+  "AroMediaAccessManagerModule#AroMediaAccessManager": "0xfA551cE5ED900C71289CE1695703A8307d5d9C50",
+  "AroSBTModule#AroSBT": "0x17b4e7740046B6b976f34996b4F8DA2085763D8c",
+  "AroMediaRWAModule#AroMediaRWA": "0x78d53382E8bbE11E3c4D71Ba3758c64A3501E605",
+  "AroMediaAssetsRegistryModule#AroMediaAssetsRegistry": "0x342614aE69b9197bcDa2F74d501b4483c34F56c3",
+  "ForcedTransferManagerModule#ForcedTransferManager": "0x0F6a7FA9e4353987991258A3e6A61Eb675C09238",
+  "cAROUSDModule#cAROUSD": "0x432aD3CE16Fc6058e6fA6C730f40e7bBa0336959",
+  "AroLiquidityCommitmentModule#AroLiquidityCommitment": "0x1dab83E3ccE56524a70f99A01547C8D43D42cE82"
+}
