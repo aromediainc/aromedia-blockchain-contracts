@@ -6,9 +6,9 @@
 // Dependency installation (see contracts repo package.json):
 //   npm install @fhevm/solidity @openzeppelin/confidential-contracts
 //
-// Network configuration: this contract inherits `ZamaEthereumConfig`, which wires the
-// FHE coprocessor, KMS, and gateway addresses for Ethereum mainnet and Sepolia. Swap
-// the config (e.g. to a localnet config in tests) by changing the inherited mixin.
+// Network configuration: this contract inherits the local `ZamaSepoliaConfig` mixin,
+// which dispatches on block.chainid to wire the FHE coprocessor hosts for Ethereum
+// mainnet (1), Sepolia (11155111), and the Hardhat fhevm-plugin mocks (everything else).
 pragma solidity ^0.8.27;
 
 import {AccessManaged} from "@openzeppelin/contracts/access/manager/AccessManaged.sol";
