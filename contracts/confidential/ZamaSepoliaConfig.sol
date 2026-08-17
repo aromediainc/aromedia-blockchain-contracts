@@ -25,12 +25,23 @@ import {CoprocessorConfig} from "@fhevm/solidity/lib/Impl.sol";
  *          with empty data. The Sepolia branch below uses the real hosts from
  *          fhevm/solidity's ZamaConfig (verified against docs.zama.org).
  *
- *          For Ethereum mainnet, add an `block.chainid == 1` branch or swap for
- *          {ZamaEthereumConfig}.
+ *          The mainnet branch uses the live Ethereum hosts published on
+ *          docs.zama.org (identical to ZamaEthereumConfig in the fhevm solidity
+ *          library v0.11.1; that file's "placeholders" comment is stale). Re-verify
+ *          the addresses against docs.zama.org before any chainid-1 deployment.
  */
 abstract contract ZamaSepoliaConfig {
     constructor() {
-        if (block.chainid == 11155111) {
+        if (block.chainid == 1) {
+            // Live Ethereum mainnet FHEVM hosts.
+            FHE.setCoprocessor(
+                CoprocessorConfig({
+                    ACLAddress: 0xcA2E8f1F656CD25C01F05d0b243Ab1ecd4a8ffb6,
+                    CoprocessorAddress: 0xD82385dADa1ae3E969447f20A3164F6213100e75,
+                    KMSVerifierAddress: 0x77627828a55156b04Ac0DC0eb30467f1a552BB03
+                })
+            );
+        } else if (block.chainid == 11155111) {
             // Live Sepolia FHEVM hosts.
             FHE.setCoprocessor(
                 CoprocessorConfig({
