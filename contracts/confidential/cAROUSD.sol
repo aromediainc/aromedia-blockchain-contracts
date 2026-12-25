@@ -52,12 +52,42 @@ contract cAROUSD is ERC7984, AccessManaged, ZamaSepoliaConfig {
     /// @notice The contract is paused; mint, burn, and transfer paths are temporarily disabled.
     error ContractPaused();
 
+    /// @notice Admin burn request does not exist or was already executed/cancelled.
+    error AdminBurnNotPending(uint256 burnId);
+
+    /// @notice Admin burn delay has not elapsed.
+    error AdminBurnDelayNotMet(uint256 burnId, uint256 readyAt);
+
     /// @notice Emitted when the pause state changes.
     event PausedSet(bool paused, address indexed by);
+
+    /// @notice Emitted when an admin burn is requested (starts the delay).
+    event AdminBurnRequested(uint256 indexed burnId, address indexed from, address indexed requestedBy);
+
+    /// @notice Emitted when an admin burn is executed after the delay.
+    event AdminBurnExecuted(uint256 indexed burnId, address indexed from);
+
+    /// @notice Emitted when an admin burn is cancelled during the delay.
+    event AdminBurnCancelled(uint256 indexed burnId, address indexed cancelledBy);
 
     /// @dev When true, _update reverts. Mint, burn, and transfer all flow through _update,
     ///      so this single guard covers every value-moving path.
     bool private _paused;
+
+    /// @notice Delay before an admin burn can be executed, giving the holder time to react.
+    uint256 public constant ADMIN_BURN_DELAY = 48 hours;
+
+    struct PendingAdminBurn {
+        address from;
+        euint64 burnHandle;
+        address requestedBy;
+        uint256 requestedAt;
+        bool executed;
+        bool cancelled;
+    }
+
+    uint256 public nextAdminBurnId;
+    mapping(uint256 => PendingAdminBurn) public pendingAdminBurns;
 
     /// @notice Construct cAROUSD bound to an AccessManager authority.
     /// @param initialAuthority Address of the deployed {AroMediaAccessManager}.
@@ -139,18 +169,61 @@ contract cAROUSD is ERC7984, AccessManaged, ZamaSepoliaConfig {
     }
 
     /**
-     * @notice Treasury-initiated burn against an arbitrary holder. Restricted to ROLE_BURNER.
-     * @dev    Intended for rare protocol-level operations (e.g. sweeping a stranded balance
-     *         under multisig governance). Does not bypass FHE confidentiality; the burn
-     *         result is allowed transiently to the caller for any downstream reconciliation.
+     * @notice Request an admin burn against a holder's balance. Restricted to ROLE_BURNER.
+     * @dev    Starts a {ADMIN_BURN_DELAY} countdown. The holder (and the public) can see
+     *         the pending burn event and react — e.g. by redeeming their balance through
+     *         the commitment contract. After the delay, an ORG_ADMIN must call
+     *         {executeAdminBurn} to finalize. This two-step process prevents unconsented
+     *         confiscation by any single role holder.
      */
-    function confidentialAdminBurn(
+    function requestAdminBurn(
         address from,
         externalEuint64 encryptedAmount,
         bytes calldata inputProof
-    ) external restricted returns (euint64 transferred) {
-        transferred = _burn(from, FHE.fromExternal(encryptedAmount, inputProof));
+    ) external restricted returns (uint256 burnId) {
+        euint64 handle = FHE.fromExternal(encryptedAmount, inputProof);
+        FHE.allowThis(handle);
+        burnId = ++nextAdminBurnId;
+        pendingAdminBurns[burnId] = PendingAdminBurn({
+            from: from,
+            burnHandle: handle,
+            requestedBy: msg.sender,
+            requestedAt: block.timestamp,
+            executed: false,
+            cancelled: false
+        });
+        emit AdminBurnRequested(burnId, from, msg.sender);
+    }
+
+    /**
+     * @notice Execute a pending admin burn after the delay has elapsed. Restricted to
+     *         ROLE_ORG_ADMIN (a different role than the ROLE_BURNER who requested it).
+     */
+    function executeAdminBurn(uint256 burnId) external restricted returns (euint64 transferred) {
+        PendingAdminBurn storage pb = pendingAdminBurns[burnId];
+        if (pb.requestedBy == address(0) || pb.executed || pb.cancelled) {
+            revert AdminBurnNotPending(burnId);
+        }
+        uint256 readyAt = pb.requestedAt + ADMIN_BURN_DELAY;
+        if (block.timestamp < readyAt) {
+            revert AdminBurnDelayNotMet(burnId, readyAt);
+        }
+        pb.executed = true;
+        transferred = _burn(pb.from, pb.burnHandle);
         FHE.allowTransient(transferred, msg.sender);
+        emit AdminBurnExecuted(burnId, pb.from);
+    }
+
+    /**
+     * @notice Cancel a pending admin burn. Restricted to ROLE_ORG_ADMIN.
+     */
+    function cancelAdminBurn(uint256 burnId) external restricted {
+        PendingAdminBurn storage pb = pendingAdminBurns[burnId];
+        if (pb.requestedBy == address(0) || pb.executed || pb.cancelled) {
+            revert AdminBurnNotPending(burnId);
+        }
+        pb.cancelled = true;
+        emit AdminBurnCancelled(burnId, msg.sender);
     }
 
     // =========================================================================

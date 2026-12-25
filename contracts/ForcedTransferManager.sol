@@ -326,6 +326,10 @@ contract ForcedTransferManager is AccessManaged {
         ForcedTransferRequest storage request = _getValidRequest(requestId);
         _checkRole(msg.sender, ROLE_AUDITOR);
 
+        if (msg.sender == request.initiator) {
+            revert CannotSelfApprove();
+        }
+
         if (request.auditorApproval) {
             revert AlreadyApproved("AUDITOR");
         }
@@ -344,6 +348,10 @@ contract ForcedTransferManager is AccessManaged {
     function approveOrgAdmin(uint256 requestId) external restricted {
         ForcedTransferRequest storage request = _getValidRequest(requestId);
         _checkRole(msg.sender, ROLE_ORG_ADMIN);
+
+        if (msg.sender == request.initiator) {
+            revert CannotSelfApprove();
+        }
 
         if (request.orgAdminApproval) {
             revert AlreadyApproved("ORG_ADMIN");
@@ -366,7 +374,7 @@ contract ForcedTransferManager is AccessManaged {
      */
     function execute(uint256 requestId) external restricted {
         ForcedTransferRequest storage request = _requests[requestId];
-        
+
         // Verify request exists
         if (request.initiator == address(0)) {
             revert RequestNotFound(requestId);
@@ -379,6 +387,11 @@ contract ForcedTransferManager is AccessManaged {
 
         // Verify caller has TREASURY_CONTROLLER role
         _checkRole(msg.sender, ROLE_TREASURY_CONTROLLER);
+
+        // Separation of duties: executor cannot be the initiator
+        if (msg.sender == request.initiator) {
+            revert CannotSelfApprove();
+        }
 
         // Verify destination is still allowed
         if (!rwaToken.isUserAllowed(request.to)) {

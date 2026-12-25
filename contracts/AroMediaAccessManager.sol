@@ -192,7 +192,10 @@ contract AroMediaAccessManager is AccessManager, Ownable {
         // User allowlist management: ROLE_OPERATOR
         _setTargetFunctionRole(rwaToken, bytes4(keccak256("allowUser(address)")), ROLE_OPERATOR);
         _setTargetFunctionRole(rwaToken, bytes4(keccak256("disallowUser(address)")), ROLE_OPERATOR);
-        _setTargetFunctionRole(rwaToken, bytes4(keccak256("freeze(address,uint256)")), ROLE_OPERATOR);
+
+        // Freeze / Unfreeze: ROLE_TREASURY_CONTROLLER (consistent with batch wiring)
+        _setTargetFunctionRole(rwaToken, bytes4(keccak256("freeze(address,uint256)")), ROLE_TREASURY_CONTROLLER);
+        _setTargetFunctionRole(rwaToken, bytes4(keccak256("unfreeze(address,uint256)")), ROLE_TREASURY_CONTROLLER);
 
         // Forced Transfer Manager configuration: ROLE_PROTOCOL_ADMIN
         _setTargetFunctionRole(rwaToken, bytes4(keccak256("setForcedTransferManager(address)")), ROLE_PROTOCOL_ADMIN);
@@ -278,6 +281,34 @@ contract AroMediaAccessManager is AccessManager, Ownable {
     }
 
     // =========================================================================
+    // ROLE WIRING - cAROUSD (Confidential Stablecoin)
+    // =========================================================================
+
+    /**
+     * @notice Configure function permissions for the cAROUSD contract
+     * @param carousd Address of the cAROUSD contract
+     * @dev Sets up the following role -> function mappings:
+     *      - ROLE_MINTER: confidentialMint, confidentialMintTrivial
+     *      - ROLE_BURNER: requestAdminBurn
+     *      - ROLE_ORG_ADMIN: executeAdminBurn, cancelAdminBurn
+     *      - ROLE_PAUSER: pause, unpause
+     */
+    function configureAccessControlForConfidentialToken(address carousd) external onlyOwner {
+        // Minting: ROLE_MINTER
+        _setTargetFunctionRole(carousd, bytes4(keccak256("confidentialMint(address,(bytes32,bytes32),bytes)")), ROLE_MINTER);
+        _setTargetFunctionRole(carousd, bytes4(keccak256("confidentialMintTrivial(address,uint64)")), ROLE_MINTER);
+
+        // Admin burn: two-step (ROLE_BURNER requests, ROLE_ORG_ADMIN executes/cancels)
+        _setTargetFunctionRole(carousd, bytes4(keccak256("requestAdminBurn(address,(bytes32,bytes32),bytes)")), ROLE_BURNER);
+        _setTargetFunctionRole(carousd, bytes4(keccak256("executeAdminBurn(uint256)")), ROLE_ORG_ADMIN);
+        _setTargetFunctionRole(carousd, bytes4(keccak256("cancelAdminBurn(uint256)")), ROLE_ORG_ADMIN);
+
+        // Pausing: ROLE_PAUSER
+        _setTargetFunctionRole(carousd, bytes4(keccak256("pause()")), ROLE_PAUSER);
+        _setTargetFunctionRole(carousd, bytes4(keccak256("unpause()")), ROLE_PAUSER);
+    }
+
+    // =========================================================================
     // BATCH WIRING
     // =========================================================================
 
@@ -294,7 +325,8 @@ contract AroMediaAccessManager is AccessManager, Ownable {
         address rwaToken,
         address assetsRegistry,
         address forcedTransferManager,
-        address sbt
+        address sbt,
+        address carousd
     ) external onlyOwner {
         // =====================================================================
         // Wire RWA Token
@@ -367,5 +399,22 @@ contract AroMediaAccessManager is AccessManager, Ownable {
         _setTargetFunctionRole(sbt, bytes4(keccak256("revoke(uint256)")), ROLE_OPERATOR);
         _setTargetFunctionRole(sbt, bytes4(keccak256("setTier(uint256,uint256)")), ROLE_OPERATOR);
         _setTargetFunctionRole(sbt, bytes4(keccak256("updateKycHash(uint256,bytes32)")), ROLE_OPERATOR);
+
+        // =====================================================================
+        // Wire cAROUSD (Confidential Stablecoin)
+        // =====================================================================
+
+        // Minting: ROLE_MINTER
+        _setTargetFunctionRole(carousd, bytes4(keccak256("confidentialMint(address,(bytes32,bytes32),bytes)")), ROLE_MINTER);
+        _setTargetFunctionRole(carousd, bytes4(keccak256("confidentialMintTrivial(address,uint64)")), ROLE_MINTER);
+
+        // Admin burn: two-step (ROLE_BURNER requests, ROLE_ORG_ADMIN executes/cancels)
+        _setTargetFunctionRole(carousd, bytes4(keccak256("requestAdminBurn(address,(bytes32,bytes32),bytes)")), ROLE_BURNER);
+        _setTargetFunctionRole(carousd, bytes4(keccak256("executeAdminBurn(uint256)")), ROLE_ORG_ADMIN);
+        _setTargetFunctionRole(carousd, bytes4(keccak256("cancelAdminBurn(uint256)")), ROLE_ORG_ADMIN);
+
+        // Pausing: ROLE_PAUSER
+        _setTargetFunctionRole(carousd, bytes4(keccak256("pause()")), ROLE_PAUSER);
+        _setTargetFunctionRole(carousd, bytes4(keccak256("unpause()")), ROLE_PAUSER);
     }
 }
