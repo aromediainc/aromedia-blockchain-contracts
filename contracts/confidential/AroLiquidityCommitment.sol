@@ -86,13 +86,18 @@ contract AroLiquidityCommitment is AccessManaged, ZamaSepoliaConfig {
     /// @notice Recipient of collected deposit and redeem fees. Treasury by default.
     address public feeSink;
 
+    /// @notice Maximum time a redeem can remain pending before the redeemer can cancel.
+    uint256 public constant REDEEM_DEADLINE = 7 days;
+
     struct PendingRedeem {
         address redeemer;
         address stable;
         euint64 burnedHandle;
         uint64 maxStableOut;
         uint64 settledAmount;
+        uint256 requestedAt;
         bool finalized;
+        bool cancelled;
     }
 
     /// @notice Monotonic redeem id; assigned at request, consumed at finalize.
@@ -136,6 +141,8 @@ contract AroLiquidityCommitment is AccessManaged, ZamaSepoliaConfig {
         uint256 netPaid
     );
 
+    event RedeemCancelledByRedeemer(uint256 indexed redeemId, address indexed redeemer, address indexed stable, uint64 maxStableOut);
+
     event Swept(address indexed stable, address indexed to, uint256 amount);
 
     // =========================================================================
@@ -152,6 +159,8 @@ contract AroLiquidityCommitment is AccessManaged, ZamaSepoliaConfig {
     error RedeemAlreadyFinalized(uint256 redeemId);
     error RedeemUnknown(uint256 redeemId);
     error InsufficientReserves(address stable, uint256 needed, uint256 have);
+    error RedeemNotExpired(uint256 redeemId, uint256 expiresAt);
+    error RedeemCancelled(uint256 redeemId);
 
     // =========================================================================
     // CONSTRUCTOR
@@ -288,7 +297,9 @@ contract AroLiquidityCommitment is AccessManaged, ZamaSepoliaConfig {
             burnedHandle: burnedHandle,
             maxStableOut: maxStableOut,
             settledAmount: 0,
-            finalized: false
+            requestedAt: block.timestamp,
+            finalized: false,
+            cancelled: false
         });
 
         pendingRedeemLiability[stable] += maxStableOut;
@@ -314,6 +325,7 @@ contract AroLiquidityCommitment is AccessManaged, ZamaSepoliaConfig {
         PendingRedeem storage pr = pendingRedeems[redeemId];
         if (pr.redeemer == address(0)) revert RedeemUnknown(redeemId);
         if (pr.finalized) revert RedeemAlreadyFinalized(redeemId);
+        if (pr.cancelled) revert RedeemCancelled(redeemId);
         if (cleartextBurned > pr.maxStableOut) revert PayoutExceedsMaxStableOut(cleartextBurned, pr.maxStableOut);
 
         // Verify the KMS decryption attestation over the stored burn handle.
@@ -335,6 +347,29 @@ contract AroLiquidityCommitment is AccessManaged, ZamaSepoliaConfig {
         IERC20(pr.stable).safeTransfer(pr.redeemer, netPaid);
 
         emit RedeemFinalized(redeemId, pr.redeemer, pr.stable, cleartextBurned, feeAmount, netPaid);
+    }
+
+    /**
+     * @notice Cancel an expired redeem and release the reserved liability. Only the
+     *         original redeemer can cancel, and only after {REDEEM_DEADLINE} has elapsed
+     *         without finalization. The cAROUSD was already burned at request time, so
+     *         the redeemer loses the burned amount — this is a last resort to unblock
+     *         the liability ledger when the KMS pipeline fails to produce a decryption.
+     *         In practice the operator should finalize well before the deadline; this
+     *         function exists so a stuck redeem cannot lock reserves indefinitely.
+     */
+    function cancelExpiredRedeem(uint256 redeemId) external {
+        PendingRedeem storage pr = pendingRedeems[redeemId];
+        if (pr.redeemer == address(0)) revert RedeemUnknown(redeemId);
+        if (pr.finalized) revert RedeemAlreadyFinalized(redeemId);
+        if (pr.cancelled) revert RedeemCancelled(redeemId);
+        if (msg.sender != pr.redeemer) revert StableNotAllowed(pr.stable);
+        uint256 expiresAt = pr.requestedAt + REDEEM_DEADLINE;
+        if (block.timestamp < expiresAt) revert RedeemNotExpired(redeemId, expiresAt);
+
+        pr.cancelled = true;
+        pendingRedeemLiability[pr.stable] -= pr.maxStableOut;
+        emit RedeemCancelledByRedeemer(redeemId, pr.redeemer, pr.stable, pr.maxStableOut);
     }
 
     // =========================================================================
@@ -361,12 +396,10 @@ contract AroLiquidityCommitment is AccessManaged, ZamaSepoliaConfig {
      */
     function sweep(address stable, address to, uint256 amount) external restricted {
         if (to == address(0)) revert InvalidFeeSink();
-        if (stableAllowed[stable]) {
-            uint256 bal = IERC20(stable).balanceOf(address(this));
-            uint256 pending = pendingRedeemLiability[stable];
-            uint256 free = bal > pending ? bal - pending : 0;
-            if (amount > free) revert InsufficientReserves(stable, amount, free);
-        }
+        uint256 bal = IERC20(stable).balanceOf(address(this));
+        uint256 pending = pendingRedeemLiability[stable];
+        uint256 free = bal > pending ? bal - pending : 0;
+        if (amount > free) revert InsufficientReserves(stable, amount, free);
         IERC20(stable).safeTransfer(to, amount);
         emit Swept(stable, to, amount);
     }
